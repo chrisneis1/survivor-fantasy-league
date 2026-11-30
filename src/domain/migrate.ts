@@ -1,5 +1,5 @@
 // Fills fields added after a season was first stored, so older documents keep loading.
-import { requeueOpenWindow } from "./picks";
+import { currentTurn, openWindow, requeueOpenWindow, setSwapCreditLimit } from "./picks";
 import { rulePublished, switchCountAndCheckbox } from "./template";
 import type { ScoringRule, Season, WagerConfig } from "./types";
 
@@ -40,6 +40,12 @@ const RANDOM_PICK_TIES = "random-pick-ties";
  */
 const PICK_TURNS_PER_CASTAWAY = "pick-turns-per-castaway";
 
+/**
+ * The league allows 5 swaps per team; Survivor 51 was set up without the limit (commissioner's call, November 2026).
+ * Applied once: swaps already made stand, and in the open window a team out of swaps is skipped.
+ */
+const S51_SWAP_LIMIT = "s51-swap-limit-5";
+
 /** Defaults for a season's wager. The league wagers up to 30 points at a 1:1 payout. */
 export const DEFAULT_WAGER: WagerConfig = { minStake: 1, maxStake: 30, correctMultiplier: 1, wrongMultiplier: 1, winnerRule: "winner" };
 
@@ -74,9 +80,19 @@ export function migrateSeason(raw: Season): Season {
     season.config.pickOrderTieRule = "RANDOM_DRAW";
     season.migrations = [...(season.migrations ?? []), RANDOM_PICK_TIES];
   }
-  if (season.status !== "ARCHIVED" && !(season.migrations ?? []).includes(PICK_TURNS_PER_CASTAWAY)) {
-    season.migrations = [...(season.migrations ?? []), PICK_TURNS_PER_CASTAWAY];
-    return requeueOpenWindow(season);
+  let out = season;
+  if (out.status !== "ARCHIVED" && !(out.migrations ?? []).includes(PICK_TURNS_PER_CASTAWAY)) {
+    out.migrations = [...(out.migrations ?? []), PICK_TURNS_PER_CASTAWAY];
+    out = requeueOpenWindow(out);
   }
-  return season;
+  if (out.id === "survivor-51" && out.status !== "ARCHIVED" && !(out.migrations ?? []).includes(S51_SWAP_LIMIT)) {
+    out.migrations = [...(out.migrations ?? []), S51_SWAP_LIMIT];
+    if (out.config.swapCreditLimit === null) {
+      // The next team up inherits the skipped team's start time, so re-reading before it's saved gives the same result.
+      const w = openWindow(out);
+      const at = (w && currentTurn(w)?.startedAt) ?? w?.openedAt ?? "2026-11-30T00:00:00.000Z";
+      out = setSwapCreditLimit(out, 5, at);
+    }
+  }
+  return out;
 }
