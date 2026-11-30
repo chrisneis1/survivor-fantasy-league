@@ -382,7 +382,7 @@ export function advance(season: Season, at: string): Season {
       }
       if (!hasLegalPick(next, waiting.teamId, episode, turnSlots(next, waiting, episode))) {
         waiting.status = "AUTO_SKIPPED";
-        waiting.skipReason = "No eligible pick when its turn came";
+        waiting.skipReason = outOfCredits(next, waiting, episode) ? NO_CREDITS : "No eligible pick when its turn came";
         continue;
       }
       waiting.status = "UP_NOW";
@@ -469,6 +469,43 @@ export function sendTurnToBack(season: Season, actor: string, at: string, reason
     season: advance(next, at),
     audit: [ev(season, actor, "pick_window", w.id, "SEND_TO_BACK", { team: turn.teamId, ...(turn.out ? { replacing: turn.out } : {}), position: turn.sequence }, reason)],
   };
+}
+
+/** The skip reason for a turn whose team has used all its swap credits. */
+export const NO_CREDITS = "No eligible pick — no swap credits left";
+
+const creditsLeft = (season: Season, teamId: string) => {
+  const limit = season.config.swapCreditLimit;
+  return limit === null ? Infinity : limit - swapsUsed(season, teamId);
+};
+
+/** The turn has a castaway to replace, but only with a swap credit, and the team has none left. */
+function outOfCredits(season: Season, turn: PickTurn, episode: number): boolean {
+  const roster = effectiveRoster(season, turn.teamId, episode);
+  const slots = turnSlots(season, turn, episode);
+  return slots.length > 0 && slots.every((s) => !isFree(season, roster[s])) && creditsLeft(season, turn.teamId) <= 0;
+}
+
+/**
+ * Sets the swap credit limit and re-checks the open window: a team now out of credits loses its remaining turns there,
+ * unless the replacement is free (e.g. after a medical evacuation), and if it was up the next team is up. Swaps already
+ * made stand, even past the new limit.
+ */
+export function setSwapCreditLimit(season: Season, limit: number | null, at: string): Season {
+  const next = clone(season);
+  next.config.swapCreditLimit = limit;
+  const w = openWindow(next);
+  if (w) {
+    const episode = w.afterEpisode + 1;
+    for (const t of w.turns) {
+      if ((t.status === "UP_NOW" || t.status === "WAITING") && t.picks === 0 && outOfCredits(next, t, episode)) {
+        t.status = "AUTO_SKIPPED";
+        t.skipReason = NO_CREDITS;
+        delete t.startedAt;
+      }
+    }
+  }
+  return advance(next, at);
 }
 
 /** The commissioner ends the window. Teams that have not acted are marked as passed. */
