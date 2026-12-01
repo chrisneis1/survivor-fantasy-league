@@ -60,11 +60,11 @@ test("the pick window copies who's up and who's next for the group chat", async 
   await page.getByRole("button", { name: "Copy for the group chat" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  expect(text).toContain("Demo Season: picks after");
-  expect(text).toMatch(/Last pick: .+ took .+ for .+/);
-  expect(text).toMatch(/Up now: .+, replacing .+/);
-  expect(text).toMatch(/Next up: /);
-  expect(text).toContain("/demo-active/my");
+  const lines = text.split("\n");
+  expect(lines[0]).toMatch(/^https?:\/\/.+\/demo-active\/my$/); // link first: Messages shows it as its own card
+  expect(lines[1]).toMatch(/^👉 Up now: .+ \(for .+\)$/);
+  expect(lines[2]).toMatch(/^⏭️ Next: /);
+  expect(text).toMatch(/✅ .+ took .+ for .+/);
   expect(errors).toEqual([]);
 });
 
@@ -84,7 +84,7 @@ test("a player makes a replacement pick", async ({ page }) => {
   await expect(page.getByText("You're up")).toBeHidden();
   // Straight after picking: a big nudge to tell the group chat, with the update ready to copy.
   await expect(page.getByText("Pick locked in! Tell the group chat")).toBeVisible();
-  await expect(page.getByText(new RegExp(`Last pick: .+ took ${castaway}`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`✅ .+ took ${castaway}`))).toBeVisible();
   await expect(page.getByRole("button", { name: /Copy & paste this in the group chat/ })).toBeVisible();
 
   // The pick shows up publicly straight away.
