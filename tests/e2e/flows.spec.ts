@@ -61,8 +61,9 @@ test("the pick window copies who's up and who's next for the group chat", async 
   await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
   const text = await page.evaluate(() => navigator.clipboard.readText());
   const lines = text.split("\n");
-  expect(lines[0]).toMatch(/^https?:\/\/.+\/demo-active\/my$/); // link first: Messages shows it as its own card
-  expect(lines[1]).toMatch(/^👉 Up now: .+ \(for .+\)$/);
+  // Never the link first: iPhone Messages pastes text that starts with a link as the link alone.
+  expect(lines[0]).toMatch(/^👉 Up now: .+ \(for .+\)$/);
+  expect(lines[1]).toMatch(/^Pick here: https?:\/\/.+\/demo-active\/my$/);
   expect(lines[2]).toMatch(/^⏭️ Next: /);
   expect(text).toMatch(/✅ .+ took .+ for .+/);
   expect(errors).toEqual([]);

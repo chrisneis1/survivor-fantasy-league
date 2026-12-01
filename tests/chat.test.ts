@@ -27,13 +27,13 @@ function opened(): Season {
   return openPickWindow(a, 1, T0, "c").season;
 }
 
-test("link first, then who's up, who's next and the last pick, by first name", () => {
+test("who's up first (never the link: Messages would paste only the link), then the link, who's next and the last pick", () => {
   let s = opened(); // x for B1, z for A1, x for A1
-  assert.equal(pickChatText(s, s.windows[0], "https://league.example"), ["https://league.example/s/my", "👉 Up now: X (for B1)", "⏭️ Next: Z (for A1)"].join("\n"));
+  assert.equal(pickChatText(s, s.windows[0], "https://league.example"), ["👉 Up now: X (for B1)", "Pick here: https://league.example/s/my", "⏭️ Next: Z (for A1)"].join("\n"));
   s = makeReplacement(s, "x", 2, "b3", "x", T0).season;
-  assert.equal(pickChatText(s, s.windows[0], "https://league.example"), ["https://league.example/s/my", "👉 Up now: Z (for A1)", "⏭️ Next: X (for A1)", "✅ X took B3 for B1"].join("\n"));
+  assert.equal(pickChatText(s, s.windows[0], "https://league.example"), ["👉 Up now: Z (for A1)", "Pick here: https://league.example/s/my", "⏭️ Next: X (for A1)", "✅ X took B3 for B1"].join("\n"));
   s = makeReplacement(s, "z", 0, "a3", "z", T0).season;
   assert.match(pickChatText(s, s.windows[0], "https://league.example"), /⏭️ Next: nobody, last pick/);
   s = makeReplacement(s, "x", 0, "v3", "x", T0).season;
-  assert.equal(pickChatText(s, s.windows[0], "https://league.example"), ["https://league.example/s/this-week", "🏁 Picks are done for Ep 2", "✅ X took V3 for A1"].join("\n"));
+  assert.equal(pickChatText(s, s.windows[0], "https://league.example"), ["🏁 Picks are done for Ep 2", "✅ X took V3 for A1", "https://league.example/s/this-week"].join("\n"));
 });
