@@ -11,7 +11,7 @@ import { Card, EmptyState, PageHeader, RankBadge, StatCard, StatusBadge, Section
 import { getSeason } from "@/data";
 import { currentTribeId, effectiveRoster, isActiveAt, latestPublished, standings, statusEventFor } from "@/domain/engine";
 import { currentTurn, openWindow, openingSequence, openingTurn, openingTurnStuck, picksRemaining, teamTurn } from "@/domain/picks";
-import { pickChatText } from "@/lib/chat";
+import { lastMove, pickChatText } from "@/lib/chat";
 import { episodeLabel, plural, seasonPath } from "@/lib/format";
 import { siteOrigin } from "@/lib/mail";
 import { openingPanel, replacementPanel } from "@/lib/picker";
@@ -68,12 +68,12 @@ export default async function MyTeam({ params }: { params: Promise<{ season: str
   const swapsUsed = season.transactions.filter((t) => t.team === teamId && !t.free).length;
   const limit = season.config.swapCreditLimit;
   const myTx = season.transactions.filter((t) => t.team === teamId).sort((a, b) => (b.order ?? 0) - (a.order ?? 0));
-  // Just picked (nobody has picked since): nudge them to tell the league, with the group-chat update ready to copy.
+  // Just picked or passed (nobody has moved since): nudge them to tell the league, with the group-chat update ready to copy.
   const lastWin = season.windows.at(-1);
-  const lastPick = lastWin ? season.transactions.filter((t) => t.windowAfterEpisode === lastWin.afterEpisode).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).at(-1) : undefined;
-  // (A window their pick closed keeps the nudge for a day.)
+  const myMove = lastWin ? lastMove(season, lastWin) : undefined;
+  // (A window their move closed keeps the nudge for a day.)
   const recent = !!lastWin && (lastWin.status === "OPEN" || Date.now() - Date.parse(lastWin.closedAt ?? "") < 24 * 3600 * 1000);
-  const shareText = lastWin && recent && lastPick?.team === teamId ? pickChatText(season, lastWin, await siteOrigin()) : "";
+  const shareText = lastWin && recent && myMove?.teamId === teamId ? pickChatText(season, lastWin, await siteOrigin()) : "";
 
   return (
     <SeasonShell season={season} active="/my">
@@ -95,7 +95,7 @@ export default async function MyTeam({ params }: { params: Promise<{ season: str
 
       {shareText ? (
         <Card tone="accent" className="mb-6 p-4 sm:p-5">
-          <p className="display text-xl font-extrabold uppercase leading-tight sm:text-2xl">Pick locked in! Tell the group chat</p>
+          <p className="display text-xl font-extrabold uppercase leading-tight sm:text-2xl">{myMove?.kind === "pass" ? "Turn passed!" : "Pick locked in!"} Tell the group chat</p>
           <p className="mt-1 text-sm text-ink-2">Tap the button, then paste it in the league chat so the next person knows they're up.</p>
           <pre className="mt-3 whitespace-pre-wrap rounded-xl border border-line bg-bg-2 p-3 font-sans text-sm">{shareText}</pre>
           <div className="mt-3">

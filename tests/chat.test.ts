@@ -3,10 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import survivor50 from "../src/data/seasons/survivor-50.json";
 import type { Season } from "../src/domain/types";
-import { makeReplacement, openPickWindow } from "../src/domain/picks";
+import { closePickWindow, endTurn, makeReplacement, openPickWindow } from "../src/domain/picks";
 import { publishEpisode, saveDraft } from "../src/domain/scoring";
 import { activateSeason, createSeason } from "../src/domain/setup";
-import { pickChatText } from "../src/lib/chat";
+import { lastMove, pickChatText } from "../src/lib/chat";
 
 const T0 = "2026-01-15T20:00:00.000Z";
 
@@ -36,4 +36,23 @@ test("who's up first (never the link: Messages would paste only the link), then 
   assert.match(pickChatText(s, s.windows[0], "https://league.example"), /⏭️ Next: nobody, last pick/);
   s = makeReplacement(s, "x", 0, "v3", "x", T0).season;
   assert.equal(pickChatText(s, s.windows[0], "https://league.example"), ["🏁 Picks are done for Ep 2", "✅ X took V3 for A1", "https://league.example/s/this-week"].join("\n"));
+});
+
+test("a pass is the team's last move too, so its update is ready to share", () => {
+  let s = opened(); // x for B1, z for A1, x for A1
+  s = makeReplacement(s, "x", 2, "b3", "x", "2026-01-15T20:01:00.000Z").season;
+  s = endTurn(s, "z", "z", "2026-01-15T20:02:00.000Z").season;
+  assert.equal(lastMove(s, s.windows[0])?.teamId, "z");
+  assert.equal(lastMove(s, s.windows[0])?.kind, "pass");
+  assert.equal(pickChatText(s, s.windows[0], "https://league.example"), ["👉 Up now: X (for A1)", "Pick here: https://league.example/s/my", "⏭️ Next: nobody, last pick", "🙅 Z passed (for A1)"].join("\n"));
+  // A pick after the pass is the last move again.
+  s = makeReplacement(s, "x", 0, "v3", "x", "2026-01-15T20:03:00.000Z").season;
+  assert.equal(lastMove(s, s.windows[0])?.kind, "pick");
+});
+
+test("a commissioner's close isn't anyone's move", () => {
+  let s = opened();
+  s = makeReplacement(s, "x", 2, "b3", "x", "2026-01-15T20:01:00.000Z").season;
+  s = closePickWindow(s, "c", "2026-01-15T20:05:00.000Z").season;
+  assert.equal(lastMove(s, s.windows[0])?.teamId, "x");
 });
