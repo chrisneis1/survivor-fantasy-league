@@ -688,7 +688,7 @@ export async function endTurnAction(seasonId: string): Promise<ActionState> {
     seasonId,
     (s, at, ctx) => {
       const r = endTurn(s, ctx.team!, ctx.actor, at);
-      return { ...r, message: "Turn finished. The next team is up." };
+      return { ...r, message: "Turn finished. Now copy the update below into the group chat!" };
     },
     "member",
   );
