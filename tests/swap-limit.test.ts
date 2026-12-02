@@ -1,4 +1,4 @@
-// Survivor 51's 5-swap limit, applied once to a season that was set up without it.
+// One-time Survivor 51 fixes: the 5-swap limit, and DF renamed Diego.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import survivor50 from "../src/data/seasons/survivor-50.json";
@@ -100,4 +100,17 @@ test("other seasons are left alone", () => {
   const s = season({ x: 6 });
   s.id = "survivor-52";
   assert.equal(migrateSeason(s).config.swapCreditLimit, null);
+});
+
+test("Survivor 51's DF is renamed Diego once, so his all-time record is one career", () => {
+  const s = season({});
+  s.windows = []; // (the test's window belongs to team "x", renamed here)
+  s.teams[0] = { ...s.teams[0], id: "df", member: "DF" };
+  s.migrations = (s.migrations ?? []).filter((m) => m !== "s51-df-is-diego");
+  const m = migrateSeason(s);
+  assert.equal(m.teams[0].member, "Diego");
+  assert.equal(m.teams[0].id, "df", "links and picks keep the team id");
+  // Applied once: a later rename sticks.
+  m.teams[0].member = "Diego F";
+  assert.equal(migrateSeason(m).teams[0].member, "Diego F");
 });
