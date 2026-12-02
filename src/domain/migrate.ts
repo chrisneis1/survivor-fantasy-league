@@ -46,6 +46,9 @@ const PICK_TURNS_PER_CASTAWAY = "pick-turns-per-castaway";
  */
 const S51_SWAP_LIMIT = "s51-swap-limit-5";
 
+/** Survivor 51's "DF" is Diego, who played seasons 43-47 as Diego: one name, so the all-time record is one career. */
+const S51_DF_IS_DIEGO = "s51-df-is-diego";
+
 /** Defaults for a season's wager. The league wagers up to 30 points at a 1:1 payout. */
 export const DEFAULT_WAGER: WagerConfig = { minStake: 1, maxStake: 30, correctMultiplier: 1, wrongMultiplier: 1, winnerRule: "winner" };
 
@@ -93,6 +96,11 @@ export function migrateSeason(raw: Season): Season {
       const at = (w && currentTurn(w)?.startedAt) ?? w?.openedAt ?? "2026-11-30T00:00:00.000Z";
       out = setSwapCreditLimit(out, 5, at);
     }
+  }
+  if (out.id === "survivor-51" && !(out.migrations ?? []).includes(S51_DF_IS_DIEGO)) {
+    out.migrations = [...(out.migrations ?? []), S51_DF_IS_DIEGO];
+    const df = out.teams.find((t) => t.id === "df" && t.member.trim() === "DF");
+    if (df) df.member = "Diego";
   }
   return out;
 }
